@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}{{ app_name }}{% endblock %}</title>
+  <meta name="description" content="AI-powered startup blueprint generator using IBM watsonx.ai" />
+
+  <!-- Bootstrap 5 -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <!-- Bootstrap Icons -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet" />
+  <!-- Google Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <!-- Marked.js (markdown renderer) -->
+  <script src="https://cdn.jsdelivr.net/npm/marked@12.0.0/marked.min.js"></script>
+  <!-- DOMPurify (XSS sanitizer for markdown) -->
+  <script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
+  <!-- Custom CSS -->
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}" />
+
+  {% block extra_head %}{% endblock %}
+</head>
+<body>
+
+<!-- ── Navigation Bar ── -->
+<nav class="navbar navbar-expand-lg sticky-top" id="mainNav">
+  <div class="container-fluid px-4">
+
+    <!-- Brand -->
+    <a class="navbar-brand d-flex align-items-center gap-2" href="/">
+      <div class="brand-icon">
+        <i class="bi bi-rocket-takeoff-fill"></i>
+      </div>
+      <div>
+        <span class="brand-name">{{ app_name }}</span>
+        <span class="brand-badge">IBM watsonx</span>
+      </div>
+    </a>
+
+    <!-- Mobile toggle -->
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarContent">
+      <i class="bi bi-list"></i>
+    </button>
+
+    <div class="collapse navbar-collapse" id="navbarContent">
+      <ul class="navbar-nav me-auto ms-3 gap-1">
+        <li class="nav-item">
+          <a class="nav-link {% if request.endpoint == 'index' %}active{% endif %}" href="/">
+            <i class="bi bi-chat-dots me-1"></i>Chat
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link {% if request.endpoint == 'blueprint_page' %}active{% endif %}" href="/blueprint">
+            <i class="bi bi-file-text me-1"></i>Blueprint
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link {% if request.endpoint == 'dashboard_page' %}active{% endif %}" href="/dashboard">
+            <i class="bi bi-bar-chart-line me-1"></i>Dashboard
+          </a>
+        </li>
+      </ul>
+
+      <div class="d-flex align-items-center gap-3">
+        <!-- Status indicator -->
+        <div class="status-pill" id="statusPill">
+          <span class="status-dot" id="statusDot"></span>
+          <span id="statusText">Connecting...</span>
+        </div>
+        <!-- Dark mode toggle -->
+        <button class="btn btn-icon" id="darkModeToggle" title="Toggle dark mode">
+          <i class="bi bi-moon-stars" id="darkModeIcon"></i>
+        </button>
+        <!-- Knowledge base button -->
+        <button class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#kbModal">
+          <i class="bi bi-database me-1"></i>Knowledge Base
+        </button>
+      </div>
+    </div>
+  </div>
+</nav>
+
+<!-- ── Main Content ── -->
+<main>
+  {% block content %}{% endblock %}
+</main>
+
+<!-- ── Knowledge Base Modal ── -->
+<div class="modal fade" id="kbModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="bi bi-database me-2"></i>Knowledge Base Manager</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <!-- Upload section -->
+        <div class="kb-upload-zone" id="kbDropZone">
+          <div class="upload-icon"><i class="bi bi-cloud-upload"></i></div>
+          <p class="mb-1 fw-semibold">Drop files here or click to browse</p>
+          <p class="text-muted small mb-3">Supported: PDF, TXT, DOCX, CSV, XLSX, MD, PPTX (max 50MB)</p>
+          <input type="file" id="kbFileInput" multiple accept=".pdf,.txt,.docx,.doc,.csv,.xlsx,.md,.pptx" class="d-none" />
+          <button class="btn btn-primary btn-sm" onclick="document.getElementById('kbFileInput').click()">
+            <i class="bi bi-folder2-open me-1"></i>Browse Files
+          </button>
+        </div>
+
+        <!-- Upload progress -->
+        <div id="uploadProgress" class="d-none mt-3">
+          <div class="d-flex align-items-center gap-2 mb-1">
+            <div class="spinner-border spinner-border-sm text-primary"></div>
+            <span id="uploadProgressText" class="small">Uploading...</span>
+          </div>
+          <div class="progress" style="height:6px">
+            <div class="progress-bar progress-bar-striped progress-bar-animated" style="width:100%"></div>
+          </div>
+        </div>
+
+        <!-- Documents list -->
+        <div class="mt-4">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <h6 class="mb-0">Ingested Documents</h6>
+            <button class="btn btn-outline-secondary btn-sm" onclick="loadDocuments()">
+              <i class="bi bi-arrow-clockwise me-1"></i>Refresh
+            </button>
+          </div>
+          <div id="documentsList">
+            <div class="text-center text-muted py-3">
+              <div class="spinner-border spinner-border-sm mb-2"></div>
+              <div class="small">Loading...</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- RAG stats -->
+        <div class="mt-3 p-3 bg-surface rounded-3" id="ragStats">
+          <h6 class="mb-2 text-muted small text-uppercase letter-spacing">RAG Engine Stats</h6>
+          <div id="ragStatsContent" class="small text-muted">Loading stats...</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Bootstrap JS -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<!-- Main JS -->
+<script src="{{ url_for('static', filename='js/main.js') }}"></script>
+
+{% block extra_scripts %}{% endblock %}
+</body>
+</html>

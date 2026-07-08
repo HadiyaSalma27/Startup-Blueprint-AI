@@ -1,0 +1,194 @@
+{% extends "base.html" %}
+{% block title %}{{ app_name }} — AI Startup Advisor{% endblock %}
+
+{% block content %}
+<div class="chat-layout">
+
+  <!-- ── Sidebar ── -->
+  <aside class="chat-sidebar" id="chatSidebar">
+    <div class="sidebar-header">
+      <h6 class="sidebar-title"><i class="bi bi-clock-history me-2"></i>History</h6>
+      <button class="btn btn-icon btn-sm" title="Clear history" onclick="clearHistory()">
+        <i class="bi bi-trash3"></i>
+      </button>
+    </div>
+
+    <!-- Quick Suggestions -->
+    <div class="sidebar-section">
+      <p class="sidebar-label">Quick Starts</p>
+      <div class="quick-suggestions" id="quickSuggestions">
+        <button class="suggestion-chip" onclick="useQuickStart(this)">
+          <i class="bi bi-phone me-1"></i>HealthTech app for remote patient monitoring
+        </button>
+        <button class="suggestion-chip" onclick="useQuickStart(this)">
+          <i class="bi bi-leaf me-1"></i>Sustainable packaging startup for e-commerce
+        </button>
+        <button class="suggestion-chip" onclick="useQuickStart(this)">
+          <i class="bi bi-mortarboard me-1"></i>AI tutoring platform for rural schools
+        </button>
+        <button class="suggestion-chip" onclick="useQuickStart(this)">
+          <i class="bi bi-truck me-1"></i>Hyperlocal last-mile delivery for SMEs
+        </button>
+        <button class="suggestion-chip" onclick="useQuickStart(this)">
+          <i class="bi bi-currency-rupee me-1"></i>Micro-lending platform for women entrepreneurs
+        </button>
+        <button class="suggestion-chip" onclick="useQuickStart(this)">
+          <i class="bi bi-robot me-1"></i>AI-powered HR automation for mid-size companies
+        </button>
+      </div>
+    </div>
+
+    <!-- Blueprint History -->
+    <div class="sidebar-section flex-grow-1">
+      <p class="sidebar-label">Blueprint History</p>
+      <div id="blueprintHistory" class="blueprint-history-list">
+        <div class="empty-history">
+          <i class="bi bi-inbox"></i>
+          <span>No blueprints yet</span>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ── Chat Main Area ── -->
+  <section class="chat-main">
+
+    <!-- Welcome screen (shown before first message) -->
+    <div id="welcomeScreen" class="welcome-screen">
+      <div class="welcome-content">
+        <div class="welcome-icon">
+          <i class="bi bi-rocket-takeoff-fill"></i>
+        </div>
+        <h1 class="welcome-title">Startup Blueprint AI</h1>
+        <p class="welcome-subtitle">
+          Powered by <strong>IBM watsonx.ai</strong> with GPT-OSS Foundation Models
+        </p>
+        <p class="welcome-desc">
+          Describe your startup idea in plain language. Our multi-agent AI will generate
+          a comprehensive blueprint including market analysis, funding strategy, risk assessment,
+          Lean Canvas, and a full implementation roadmap.
+        </p>
+
+        <!-- Feature pills -->
+        <div class="feature-pills">
+          <span class="feature-pill"><i class="bi bi-diagram-3 me-1"></i>Multi-Agent AI</span>
+          <span class="feature-pill"><i class="bi bi-database me-1"></i>RAG Knowledge Base</span>
+          <span class="feature-pill"><i class="bi bi-graph-up me-1"></i>Viability Scores</span>
+          <span class="feature-pill"><i class="bi bi-map me-1"></i>Lean Canvas</span>
+          <span class="feature-pill"><i class="bi bi-cash-stack me-1"></i>Funding Advice</span>
+          <span class="feature-pill"><i class="bi bi-shield-check me-1"></i>Risk Analysis</span>
+        </div>
+
+        <!-- Agent badges -->
+        <div class="agent-showcase">
+          <div class="agent-badge coordinator">
+            <i class="bi bi-cpu me-1"></i>Coordinator Agent
+          </div>
+          <div class="agent-arrow"><i class="bi bi-arrow-right"></i></div>
+          <div class="d-flex flex-wrap gap-2 justify-content-center">
+            <div class="agent-badge specialist"><i class="bi bi-lightbulb me-1"></i>Idea Validator</div>
+            <div class="agent-badge specialist"><i class="bi bi-bar-chart me-1"></i>Market Research</div>
+            <div class="agent-badge specialist"><i class="bi bi-shield-exclamation me-1"></i>Risk Assessor</div>
+            <div class="agent-badge specialist"><i class="bi bi-cash me-1"></i>Funding Advisor</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Chat messages container -->
+    <div id="chatMessages" class="chat-messages d-none">
+      <!-- Messages rendered here by JS -->
+    </div>
+
+    <!-- Agent activity ticker (shown during generation) -->
+    <div id="agentActivity" class="agent-activity d-none">
+      <div class="agent-ticker">
+        <div class="agent-step active" id="agentStep0">
+          <div class="step-icon"><i class="bi bi-search"></i></div>
+          <div class="step-label">RAG Retrieval</div>
+          <div class="step-status"><div class="spinner-border spinner-border-sm"></div></div>
+        </div>
+        <div class="step-connector"></div>
+        <div class="agent-step" id="agentStep1">
+          <div class="step-icon"><i class="bi bi-lightbulb"></i></div>
+          <div class="step-label">Idea Validation</div>
+          <div class="step-status"><i class="bi bi-clock text-muted"></i></div>
+        </div>
+        <div class="step-connector"></div>
+        <div class="agent-step" id="agentStep2">
+          <div class="step-icon"><i class="bi bi-bar-chart"></i></div>
+          <div class="step-label">Market Research</div>
+          <div class="step-status"><i class="bi bi-clock text-muted"></i></div>
+        </div>
+        <div class="step-connector"></div>
+        <div class="agent-step" id="agentStep3">
+          <div class="step-icon"><i class="bi bi-shield-check"></i></div>
+          <div class="step-label">Risk Assessment</div>
+          <div class="step-status"><i class="bi bi-clock text-muted"></i></div>
+        </div>
+        <div class="step-connector"></div>
+        <div class="agent-step" id="agentStep4">
+          <div class="step-icon"><i class="bi bi-cash-stack"></i></div>
+          <div class="step-label">Funding Advisor</div>
+          <div class="step-status"><i class="bi bi-clock text-muted"></i></div>
+        </div>
+        <div class="step-connector"></div>
+        <div class="agent-step" id="agentStep5">
+          <div class="step-icon"><i class="bi bi-cpu"></i></div>
+          <div class="step-label">Synthesising</div>
+          <div class="step-status"><i class="bi bi-clock text-muted"></i></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Chat input area -->
+    <div class="chat-input-area">
+
+      <!-- Active blueprint bar -->
+      <div id="activeBlueprintBar" class="active-blueprint-bar d-none">
+        <i class="bi bi-file-check me-2 text-success"></i>
+        <span id="activeBlueprintTitle" class="small">Blueprint ready</span>
+        <div class="ms-auto d-flex gap-2">
+          <a href="/blueprint" class="btn btn-xs btn-outline-primary">
+            <i class="bi bi-eye me-1"></i>View
+          </a>
+          <a href="/dashboard" class="btn btn-xs btn-outline-secondary">
+            <i class="bi bi-bar-chart me-1"></i>Dashboard
+          </a>
+          <button class="btn btn-xs btn-outline-success" onclick="exportCurrentPDF()">
+            <i class="bi bi-filetype-pdf me-1"></i>PDF
+          </button>
+          <button class="btn btn-xs btn-outline-info" onclick="exportCurrentDOCX()">
+            <i class="bi bi-file-word me-1"></i>DOCX
+          </button>
+        </div>
+      </div>
+
+      <div class="input-row">
+        <div class="chat-input-wrapper">
+          <textarea
+            id="chatInput"
+            class="chat-textarea"
+            placeholder="Describe your startup idea... (e.g. 'An AI-powered platform that helps small farmers get real-time crop disease detection using their smartphone camera')"
+            rows="1"
+            maxlength="2000"
+          ></textarea>
+          <div class="input-meta">
+            <span id="charCount" class="char-count">0 / 2000</span>
+            <span class="input-hint">Press Ctrl+Enter to generate blueprint</span>
+          </div>
+        </div>
+        <button class="btn btn-send" id="sendBtn" onclick="sendMessage()" title="Generate Blueprint (Ctrl+Enter)">
+          <i class="bi bi-send-fill" id="sendIcon"></i>
+        </button>
+      </div>
+    </div>
+
+  </section>
+
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{{ url_for('static', filename='js/chat.js') }}"></script>
+{% endblock %}

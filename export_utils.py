@@ -1,0 +1,239 @@
+"""
+export_utils.py
+===============
+PDF and DOCX export utilities for startup blueprints.
+"""
+
+import os
+import re
+from datetime import datetime
+from pathlib import Path
+from typing import Optional
+from loguru import logger
+
+from config import config
+
+
+def _sanitize_filename(text: str) -> str:
+    """Create a safe filename from the startup idea."""
+    safe = re.sub(r"[^\w\s-]", "", text[:40]).strip()
+    safe = re.sub(r"[\s]+", "_", safe)
+    return safe or "startup_blueprint"
+
+
+def export_pdf(blueprint_text: str, idea: str) -> Optional[str]:
+    """
+    Export the blueprint as a PDF using reportlab.
+    Returns the file path on success, None on failure.
+    """
+    try:
+        from reportlab.lib.pagesizes import A4
+        from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+        from reportlab.lib.units import cm
+        from reportlab.lib import colors
+        from reportlab.platypus import (
+            SimpleDocTemplate,
+            Paragraph,
+            Spacer,
+            HRFlowable,
+            Table,
+            TableStyle,
+        )
+        from reportlab.lib.enums import TA_LEFT, TA_CENTER
+
+        os.makedirs(config.EXPORTS_FOLDER, exist_ok=True)
+        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        filename = f"blueprint_{_sanitize_filename(idea)}_{timestamp}.pdf"
+        filepath = os.path.join(config.EXPORTS_FOLDER, filename)
+
+        doc = SimpleDocTemplate(
+            filepath,
+            pagesize=A4,
+            rightMargin=2 * cm,
+            leftMargin=2 * cm,
+            topMargin=2.5 * cm,
+            bottomMargin=2 * cm,
+        )
+
+        styles = getSampleStyleSheet()
+        # Custom styles
+        title_style = ParagraphStyle(
+            "BlueprintTitle",
+            parent=styles["Title"],
+            fontSize=22,
+            textColor=colors.HexColor("#1e3a5f"),
+            spaceAfter=6,
+        )
+        h1_style = ParagraphStyle(
+            "H1",
+            parent=styles["Heading1"],
+            fontSize=14,
+            textColor=colors.HexColor("#3b82d4"),
+            spaceBefore=12,
+            spaceAfter=4,
+        )
+        h2_style = ParagraphStyle(
+            "H2",
+            parent=styles["Heading2"],
+            fontSize=11,
+            textColor=colors.HexColor("#1e3a5f"),
+            spaceBefore=8,
+            spaceAfter=3,
+        )
+        body_style = ParagraphStyle(
+            "Body",
+            parent=styles["Normal"],
+            fontSize=9,
+            leading=14,
+            spaceAfter=4,
+        )
+        meta_style = ParagraphStyle(
+            "Meta",
+            parent=styles["Normal"],
+            fontSize=8,
+            textColor=colors.HexColor("#57606a"),
+        )
+
+        story = []
+
+        # Cover header
+        story.append(Spacer(1, 0.5 * cm))
+        story.append(Paragraph("🚀 Startup Blueprint AI", title_style))
+        story.append(Paragraph(f"Generated: {datetime.now().strftime('%B %d, %Y %H:%M')}", meta_style))
+        story.append(Paragraph(f"Idea: {idea[:120]}", meta_style))
+        story.append(HRFlowable(width="100%", thickness=2, color=colors.HexColor("#3b82d4")))
+        story.append(Spacer(1, 0.5 * cm))
+
+        # Parse markdown and convert to reportlab paragraphs
+        lines = blueprint_text.split("\n")
+        for line in lines:
+            line_stripped = line.strip()
+            if not line_stripped:
+                story.append(Spacer(1, 0.2 * cm))
+                continue
+
+            if line_stripped.startswith("## "):
+                story.append(Paragraph(line_stripped[3:], h1_style))
+                story.append(HRFlowable(width="100%", thickness=0.5, color=colors.HexColor("#e5e7eb")))
+            elif line_stripped.startswith("### "):
+                story.append(Paragraph(line_stripped[4:], h2_style))
+            elif line_stripped.startswith("# "):
+                story.append(Paragraph(line_stripped[2:], title_style))
+            elif line_stripped.startswith(("- ", "* ", "• ")):
+                bullet_text = "• " + line_stripped[2:]
+                story.append(Paragraph(bullet_text, body_style))
+            elif re.match(r"^\d+\.", line_stripped):
+                story.append(Paragraph(line_stripped, body_style))
+            elif line_stripped.startswith("|"):
+                # Simple table row — skip complex parsing, render as text
+                story.append(Paragraph(line_stripped.replace("|", " | "), body_style))
+            else:
+                # Bold markdown
+                clean = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", line_stripped)
+                clean = re.sub(r"\*(.+?)\*", r"<i>\1</i>", clean)
+                story.append(Paragraph(clean, body_style))
+
+        # Footer
+        story.append(Spacer(1, cm))
+        story.append(HRFlowable(width="100%", thickness=0.5, color=colors.HexColor("#e5e7eb")))
+        story.append(Paragraph("Generated by Startup Blueprint AI — Powered by IBM watsonx.ai", meta_style))
+
+        doc.build(story)
+        logger.info(f"PDF exported: {filepath}")
+        return filepath
+
+    except ImportError:
+        logger.error("reportlab not installed — cannot generate PDF")
+        return None
+    except Exception as e:
+        logger.error(f"PDF export error: {e}")
+        return None
+
+
+def export_docx(blueprint_text: str, idea: str) -> Optional[str]:
+    """
+    Export the blueprint as a DOCX using python-docx.
+    Returns the file path on success, None on failure.
+    """
+    try:
+        from docx import Document as DocxDocument
+        from docx.shared import Pt, Inches, RGBColor
+        from docx.enum.text import WD_ALIGN_PARAGRAPH
+        from docx.oxml.ns import qn
+        from docx.oxml import OxmlElement
+
+        os.makedirs(config.EXPORTS_FOLDER, exist_ok=True)
+        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        filename = f"blueprint_{_sanitize_filename(idea)}_{timestamp}.docx"
+        filepath = os.path.join(config.EXPORTS_FOLDER, filename)
+
+        doc = DocxDocument()
+
+        # Page margins
+        for section in doc.sections:
+            section.top_margin = Inches(1)
+            section.bottom_margin = Inches(1)
+            section.left_margin = Inches(1.2)
+            section.right_margin = Inches(1.2)
+
+        # Title
+        title_para = doc.add_paragraph()
+        title_run = title_para.add_run("Startup Blueprint AI Report")
+        title_run.bold = True
+        title_run.font.size = Pt(22)
+        title_run.font.color.rgb = RGBColor(30, 58, 95)
+        title_para.alignment = WD_ALIGN_PARAGRAPH.LEFT
+
+        # Metadata
+        doc.add_paragraph(f"Generated: {datetime.now().strftime('%B %d, %Y %H:%M')}")
+        doc.add_paragraph(f"Idea: {idea[:120]}")
+
+        # Separator
+        doc.add_paragraph("─" * 60)
+
+        # Parse and write blueprint
+        lines = blueprint_text.split("\n")
+        for line in lines:
+            stripped = line.strip()
+            if not stripped:
+                doc.add_paragraph("")
+                continue
+
+            if stripped.startswith("## "):
+                h = doc.add_heading(stripped[3:], level=1)
+                h.runs[0].font.color.rgb = RGBColor(59, 130, 212)
+            elif stripped.startswith("### "):
+                doc.add_heading(stripped[4:], level=2)
+            elif stripped.startswith("# "):
+                doc.add_heading(stripped[2:], level=1)
+            elif stripped.startswith(("- ", "* ", "• ")):
+                p = doc.add_paragraph(style="List Bullet")
+                p.add_run(stripped[2:])
+            elif re.match(r"^\d+\.", stripped):
+                p = doc.add_paragraph(style="List Number")
+                p.add_run(re.sub(r"^\d+\.\s*", "", stripped))
+            else:
+                p = doc.add_paragraph()
+                # Handle bold markdown
+                parts = re.split(r"\*\*(.+?)\*\*", stripped)
+                for i, part in enumerate(parts):
+                    run = p.add_run(part)
+                    if i % 2 == 1:
+                        run.bold = True
+
+        # Footer
+        doc.add_paragraph("─" * 60)
+        footer_p = doc.add_paragraph("Generated by Startup Blueprint AI — Powered by IBM watsonx.ai")
+        footer_p.runs[0].font.size = Pt(8)
+        footer_p.runs[0].font.color.rgb = RGBColor(87, 96, 106)
+
+        doc.save(filepath)
+        logger.info(f"DOCX exported: {filepath}")
+        return filepath
+
+    except ImportError:
+        logger.error("python-docx not installed — cannot generate DOCX")
+        return None
+    except Exception as e:
+        logger.error(f"DOCX export error: {e}")
+        return None

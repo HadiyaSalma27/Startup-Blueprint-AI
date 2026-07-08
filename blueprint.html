@@ -1,0 +1,174 @@
+{% extends "base.html" %}
+{% block title %}Blueprint — {{ app_name }}{% endblock %}
+
+{% block content %}
+<div class="blueprint-page container-fluid px-4 py-4">
+
+  <!-- Header -->
+  <div class="blueprint-header d-flex align-items-center justify-content-between mb-4 flex-wrap gap-3">
+    <div>
+      <h2 class="page-title mb-1"><i class="bi bi-file-earmark-text me-2 text-primary"></i>Startup Blueprint</h2>
+      <p class="page-subtitle text-muted mb-0" id="blueprintIdeaTitle">
+        {% if blueprint %}{{ blueprint.idea }}{% else %}No blueprint generated yet{% endif %}
+      </p>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+      <a href="/" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-arrow-left me-1"></i>Back to Chat
+      </a>
+      <a href="/dashboard" class="btn btn-outline-primary btn-sm">
+        <i class="bi bi-bar-chart me-1"></i>Dashboard
+      </a>
+      <button class="btn btn-outline-success btn-sm" onclick="exportPDF()">
+        <i class="bi bi-filetype-pdf me-1"></i>Export PDF
+      </button>
+      <button class="btn btn-outline-info btn-sm" onclick="exportDOCX()">
+        <i class="bi bi-file-word me-1"></i>Export DOCX
+      </button>
+    </div>
+  </div>
+
+  {% if not blueprint %}
+  <!-- Empty state -->
+  <div class="empty-state text-center py-5">
+    <div class="empty-icon"><i class="bi bi-file-earmark-text"></i></div>
+    <h4 class="mt-3 mb-2">No Blueprint Yet</h4>
+    <p class="text-muted mb-4">Go to the Chat page and describe your startup idea to generate a blueprint.</p>
+    <a href="/" class="btn btn-primary">
+      <i class="bi bi-rocket-takeoff me-2"></i>Generate Blueprint
+    </a>
+  </div>
+  {% else %}
+
+  <div class="row g-4">
+
+    <!-- Left column: blueprint content -->
+    <div class="col-xl-8">
+
+      <!-- Viability score strip -->
+      <div class="score-strip mb-4" id="scoreStrip">
+        <div class="score-item" data-score="{{ blueprint.scores.get('innovation', 6.5) }}">
+          <div class="score-value" id="score-innovation">-</div>
+          <div class="score-label">Innovation</div>
+        </div>
+        <div class="score-item" data-score="{{ blueprint.scores.get('market_potential', 7) }}">
+          <div class="score-value" id="score-market">-</div>
+          <div class="score-label">Market</div>
+        </div>
+        <div class="score-item" data-score="{{ blueprint.scores.get('execution_feasibility', 6.5) }}">
+          <div class="score-value" id="score-execution">-</div>
+          <div class="score-label">Execution</div>
+        </div>
+        <div class="score-item" data-score="{{ blueprint.scores.get('funding_attractiveness', 6.5) }}">
+          <div class="score-value" id="score-funding">-</div>
+          <div class="score-label">Funding</div>
+        </div>
+        <div class="score-item" data-score="{{ blueprint.scores.get('regulatory_complexity', 6) }}">
+          <div class="score-value" id="score-regulatory">-</div>
+          <div class="score-label">Regulatory</div>
+        </div>
+        <div class="score-item overall" data-score="{{ blueprint.scores.get('overall', 6.5) }}">
+          <div class="score-value overall-score" id="score-overall">-</div>
+          <div class="score-label fw-bold">Overall</div>
+        </div>
+      </div>
+
+      <!-- Blueprint markdown content -->
+      <div class="blueprint-card card shadow-soft">
+        <div class="card-header d-flex align-items-center justify-content-between">
+          <div class="d-flex align-items-center gap-2">
+            <i class="bi bi-cpu text-primary"></i>
+            <span class="fw-semibold">AI-Generated Blueprint</span>
+          </div>
+          <div class="d-flex align-items-center gap-2 small text-muted">
+            <i class="bi bi-clock me-1"></i>
+            <span>{{ blueprint.timestamp[:16].replace('T', ' ') if blueprint.timestamp else 'N/A' }}</span>
+            {% if blueprint.metadata.get('demo_mode') %}
+            <span class="badge bg-warning text-dark ms-2">DEMO MODE</span>
+            {% else %}
+            <span class="badge bg-success ms-2">
+              <i class="bi bi-cpu me-1"></i>IBM watsonx
+            </span>
+            {% endif %}
+          </div>
+        </div>
+        <div class="card-body blueprint-content" id="blueprintContent">
+          <!-- Rendered by JS -->
+          <div class="text-center py-4">
+            <div class="spinner-border text-primary mb-3"></div>
+            <div class="text-muted">Rendering blueprint...</div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Right column: metadata sidebar -->
+    <div class="col-xl-4">
+
+      <!-- Metadata card -->
+      <div class="card shadow-soft mb-4">
+        <div class="card-header">
+          <i class="bi bi-info-circle me-2 text-primary"></i>Generation Details
+        </div>
+        <div class="card-body small">
+          <dl class="meta-list">
+            <dt>Model</dt>
+            <dd>{{ blueprint.metadata.get('model', 'Unknown') }}</dd>
+            <dt>Generated In</dt>
+            <dd>{{ blueprint.metadata.get('elapsed_seconds', '—') }}s</dd>
+            <dt>KB Sources Used</dt>
+            <dd>{{ blueprint.metadata.get('sources_count', 0) }} documents</dd>
+            <dt>Mode</dt>
+            <dd>
+              {% if blueprint.metadata.get('demo_mode') %}
+              <span class="badge bg-warning text-dark">Demo</span>
+              {% else %}
+              <span class="badge bg-success">Live AI</span>
+              {% endif %}
+            </dd>
+          </dl>
+        </div>
+      </div>
+
+      <!-- Table of contents -->
+      <div class="card shadow-soft mb-4">
+        <div class="card-header">
+          <i class="bi bi-list-ul me-2 text-primary"></i>Table of Contents
+        </div>
+        <div class="card-body p-2">
+          <nav id="blueprintTOC" class="blueprint-toc">
+            <div class="text-muted small ps-2 py-1">Loading...</div>
+          </nav>
+        </div>
+      </div>
+
+      <!-- History card -->
+      <div class="card shadow-soft">
+        <div class="card-header">
+          <i class="bi bi-clock-history me-2 text-primary"></i>Previous Blueprints
+        </div>
+        <div class="card-body p-0">
+          <div id="blueprintHistorySidebar" class="blueprint-history-sidebar">
+            <div class="text-muted small p-3">Loading history...</div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+  </div>
+
+  <!-- Hidden data for JS -->
+  <script id="blueprintData" type="application/json">
+    {{ blueprint | tojson if blueprint else '{}' }}
+  </script>
+
+  {% endif %}
+
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{{ url_for('static', filename='js/blueprint.js') }}"></script>
+{% endblock %}
